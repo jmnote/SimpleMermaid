@@ -40,8 +40,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		border: @border-width-base @border-style-base var( --border-color-subtle );
-		border-radius: 10px;
+		border: @border-width-base @border-style-base var( --border-color-base );
+		border-radius: 6px;
 		background: var( --background-color-interactive-subtle );
 		color: var( --color-base );
 		cursor: pointer;
@@ -109,7 +109,6 @@
 		width: 2rem;
 		height: 2rem;
 		padding: 0;
-		border-radius: 999px;
 		background: var( --background-color-interactive-subtle );
 	}
 
@@ -190,11 +189,6 @@
 			height: 2rem;
 			padding: 0;
 			background: var( --background-color-interactive-subtle );
-
-			.simple-mermaid-btn__icon {
-				width: 0.875rem;
-				height: 0.875rem;
-			}
 
 			&:disabled {
 				opacity: 0.45;
