@@ -1,6 +1,6 @@
 {
 	"name": "SimpleMermaid",
-	"version": "0.1.3",
+	"version": "0.1.4",
 	"author": "jmnote",
 	"url": "https://www.mediawiki.org/wiki/Extension:SimpleMermaid",
 	"description": "Render Mermaid diagrams from <mermaid> tags using a CDN-hosted Mermaid bundle.",
@@ -26,9 +26,9 @@
 					"callbackParam": [
 						"cdxIconAdd",
 						"cdxIconCheck",
+						"cdxIconClose",
 						"cdxIconCollapse",
 						"cdxIconCopy",
-						"cdxIconExitFullscreen",
 						"cdxIconExpand",
 						"cdxIconFullScreen",
 						"cdxIconNext",

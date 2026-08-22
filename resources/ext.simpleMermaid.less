@@ -40,8 +40,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		border: @border-width-base @border-style-base var( --border-color-subtle );
-		border-radius: 10px;
+		border: @border-width-base @border-style-base var( --border-color-base );
+		border-radius: 6px;
 		background: var( --background-color-interactive-subtle );
 		color: var( --color-base );
 		cursor: pointer;
@@ -109,7 +109,6 @@
 		width: 2rem;
 		height: 2rem;
 		padding: 0;
-		border-radius: 999px;
 		background: var( --background-color-interactive-subtle );
 	}
 
@@ -157,107 +156,136 @@
 		color: var( --color-error );
 	}
 
-	&-controls {
-		position: absolute;
-		top: 0.75rem;
-		right: 0.75rem;
-		z-index: 3;
-		display: flex;
-		align-items: flex-start;
-		gap: 0.5rem;
-	}
-
-	&-ctl {
-		width: 2.25rem;
-		min-width: 2.25rem;
-		height: 2.25rem;
+	&-dialog {
+		width: ~"calc(100vw - 6rem)";
+		height: ~"calc(100vh - 6rem)";
 		padding: 0;
-		background: var( --background-color-interactive-subtle );
-	}
-
-	&-pad {
-		display: grid;
-		grid-template-columns: repeat( 3, auto );
-		grid-template-areas:
-			". up ."
-			"left reset right"
-			". down .";
-		gap: 0.35rem;
-		align-items: center;
-	}
-
-	&-pad__up {
-		grid-area: up;
-	}
-
-	&-pad__left {
-		grid-area: left;
-	}
-
-	&-pad__reset {
-		grid-area: reset;
-	}
-
-	&-pad__right {
-		grid-area: right;
-	}
-
-	&-pad__down {
-		grid-area: down;
-	}
-
-	&-zoom {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
-	}
-
-	&:fullscreen {
-		width: 100%;
-		height: 100%;
-		margin: 0;
-		border-radius: 0;
-		max-width: none;
-		background: var( --background-color-base );
 		overflow: hidden;
-		display: flex;
-		flex-direction: column;
+		margin: auto;
+		position: fixed;
+		border: @border-width-base @border-style-base var( --border-color-subtle );
+		border-radius: 14px;
+		background: var( --background-color-base );
+		color: var( --color-base );
 		box-shadow: 0 12px 40px rgba( 0, 0, 0, 0.24 );
 
-		.simple-mermaid {
-			&-viewport {
-				flex: 1 1 auto;
-				min-height: 0;
-				overflow: hidden;
-			}
+		&::backdrop {
+			background: rgba( 0, 0, 0, 0.56 );
+		}
 
-			&-scroll {
-				height: 100%;
-				overflow: hidden;
-			}
+		&__controls {
+			position: absolute;
+			inset: 1rem;
+			z-index: 1;
+			pointer-events: none;
+			user-select: none;
+			-webkit-user-select: none;
+		}
 
-			&-stage {
-				display: block;
-				width: 100%;
-				min-width: 0;
-				height: 100%;
-				min-height: 100%;
-			}
+		&__ctl,
+		&__close {
+			width: 2rem;
+			min-width: 2rem;
+			height: 2rem;
+			padding: 0;
+			background: var( --background-color-interactive-subtle );
 
-			&-surface {
-				position: absolute;
-				top: 0;
-				left: 0;
-			}
-
-			&-controls {
-				top: 1rem;
-				right: 1rem;
+			&:disabled {
+				opacity: 0.45;
+				cursor: default;
 			}
 		}
-	}
 
-	&::backdrop {
-		background: var( --background-color-base );
+		&__pad {
+			position: absolute;
+			right: 0;
+			bottom: 0;
+			display: grid;
+			grid-template-columns: repeat( 3, auto );
+			grid-template-areas:
+				". up zoom-in"
+				"left reset right"
+				". down zoom-out";
+			gap: 0.25rem;
+			align-items: center;
+			pointer-events: auto;
+
+			&--up {
+				grid-area: up;
+			}
+
+			&--zoom-in {
+				grid-area: zoom-in;
+			}
+
+			&--left {
+				grid-area: left;
+			}
+
+			&--reset {
+				grid-area: reset;
+			}
+
+			&--right {
+				grid-area: right;
+			}
+
+			&--down {
+				grid-area: down;
+			}
+
+			&--zoom-out {
+				grid-area: zoom-out;
+			}
+		}
+
+		&__zoom {
+			position: absolute;
+			top: 0;
+			right: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 0.25rem;
+			pointer-events: auto;
+		}
+
+		&__canvas {
+			height: 100%;
+			overflow: hidden;
+
+			.simple-mermaid {
+				&-viewport {
+					height: 100%;
+					display: flex;
+					flex-direction: column;
+				}
+
+				&-scroll {
+					height: 100%;
+					overflow: auto;
+					overscroll-behavior: contain;
+				}
+
+				&-stage {
+					display: block;
+					width: 100%;
+					min-width: 0;
+					height: 100%;
+					min-height: 100%;
+					padding: 2rem;
+					box-sizing: border-box;
+
+					&::after {
+						content: '';
+						display: block;
+						height: 2rem;
+					}
+				}
+
+				&-surface {
+					position: relative;
+				}
+			}
+		}
 	}
 }
