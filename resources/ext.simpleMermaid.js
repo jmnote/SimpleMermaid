@@ -31,6 +31,7 @@
 	var themeTimer;
 	var resizeBound = false;
 	var cleanupObs;
+	var rtlScrollType;
 
 	function load() {
 		if ( !loadP ) {
@@ -180,6 +181,77 @@
 		return Math.min( max, Math.max( min, n ) );
 	}
 
+	function detectRtlScrollType() {
+		var outer;
+		var inner;
+
+		if ( rtlScrollType ) {
+			return rtlScrollType;
+		}
+
+		outer = document.createElement( 'div' );
+		inner = document.createElement( 'div' );
+		outer.dir = 'rtl';
+		outer.style.cssText = 'position:absolute;visibility:hidden;overflow:scroll;width:4px;height:1px;';
+		inner.style.width = '8px';
+		inner.style.height = '1px';
+		outer.appendChild( inner );
+		document.body.appendChild( outer );
+
+		if ( outer.scrollLeft > 0 ) {
+			rtlScrollType = 'default';
+		} else {
+			outer.scrollLeft = 1;
+			rtlScrollType = outer.scrollLeft === 0 ? 'negative' : 'reverse';
+		}
+
+		outer.remove();
+		return rtlScrollType;
+	}
+
+	function isRtlScroll( s ) {
+		return window.getComputedStyle( s.scroll ).direction === 'rtl';
+	}
+
+	function getScrollLeft( s ) {
+		var max = s.scroll.scrollWidth - s.scroll.clientWidth;
+		var value = s.scroll.scrollLeft;
+
+		if ( !isRtlScroll( s ) ) {
+			return value;
+		}
+
+		switch ( detectRtlScrollType() ) {
+			case 'negative':
+				return max + value;
+			case 'reverse':
+				return max - value;
+			default:
+				return value;
+		}
+	}
+
+	function setScrollLeft( s, value ) {
+		var max = Math.max( 0, s.scroll.scrollWidth - s.scroll.clientWidth );
+
+		value = clamp( value, 0, max );
+		if ( !isRtlScroll( s ) ) {
+			s.scroll.scrollLeft = value;
+			return;
+		}
+
+		switch ( detectRtlScrollType() ) {
+			case 'negative':
+				s.scroll.scrollLeft = value - max;
+				break;
+			case 'reverse':
+				s.scroll.scrollLeft = max - value;
+				break;
+			default:
+				s.scroll.scrollLeft = value;
+		}
+	}
+
 	function reset( s ) {
 		s.scale = 1;
 		s.x = 0;
@@ -204,7 +276,7 @@
 			s.x = Math.max( 0, ( s.scroll.clientWidth - s.surf.offsetWidth ) / 2 );
 			s.y = Math.max( 0, ( s.scroll.clientHeight - s.surf.offsetHeight - dialogBottomGutter( s ) ) / 2 );
 			layout( s );
-			s.scroll.scrollLeft = Math.max( 0, ( s.surf.offsetWidth - s.scroll.clientWidth ) / 2 );
+			setScrollLeft( s, Math.max( 0, ( s.surf.offsetWidth - s.scroll.clientWidth ) / 2 ) );
 			s.scroll.scrollTop = Math.max( 0, ( s.scroll.scrollHeight - s.scroll.clientHeight ) / 2 );
 			syncPanControls( s );
 		} );
@@ -213,8 +285,8 @@
 	function zoomDialog( s, step ) {
 		var previous = s.scale;
 		var next = clamp( previous + step, 0.5, 4 );
-		var centerX = s.scroll.scrollLeft + s.scroll.clientWidth / 2;
-		var centerY = s.scroll.scrollTop + s.scroll.clientHeight / 2;
+		var centerX = ( getScrollLeft( s ) + s.scroll.clientWidth / 2 - s.x ) / previous;
+		var centerY = ( s.scroll.scrollTop + s.scroll.clientHeight / 2 - s.y ) / previous;
 
 		s.x = 0;
 		s.y = 0;
@@ -223,20 +295,20 @@
 		s.x = Math.max( 0, ( s.scroll.clientWidth - s.surf.offsetWidth ) / 2 );
 		s.y = Math.max( 0, ( s.scroll.clientHeight - s.surf.offsetHeight ) / 2 );
 		layout( s );
-		s.scroll.scrollLeft = s.x ? 0 : centerX * ( next / previous ) - s.scroll.clientWidth / 2;
-		s.scroll.scrollTop = s.y ? 0 : centerY * ( next / previous ) - s.scroll.clientHeight / 2;
+		setScrollLeft( s, s.x ? 0 : centerX * next + s.x - s.scroll.clientWidth / 2 );
+		s.scroll.scrollTop = s.y ? 0 : centerY * next + s.y - s.scroll.clientHeight / 2;
 		syncPanControls( s );
 	}
 
 	function resizeDialog( s ) {
-		var centerX = s.scroll.scrollLeft + s.scroll.clientWidth / 2;
-		var centerY = s.scroll.scrollTop + s.scroll.clientHeight / 2;
+		var centerX = getScrollLeft( s ) + s.scroll.clientWidth / 2 - s.x;
+		var centerY = s.scroll.scrollTop + s.scroll.clientHeight / 2 - s.y;
 
 		s.x = Math.max( 0, ( s.scroll.clientWidth - s.surf.offsetWidth ) / 2 );
 		s.y = Math.max( 0, ( s.scroll.clientHeight - s.surf.offsetHeight - dialogBottomGutter( s ) ) / 2 );
 		layout( s );
-		s.scroll.scrollLeft = s.x ? 0 : centerX - s.scroll.clientWidth / 2;
-		s.scroll.scrollTop = s.y ? 0 : centerY - s.scroll.clientHeight / 2;
+		setScrollLeft( s, s.x ? 0 : centerX + s.x - s.scroll.clientWidth / 2 );
+		s.scroll.scrollTop = s.y ? 0 : centerY + s.y - s.scroll.clientHeight / 2;
 		syncPanControls( s );
 	}
 
@@ -244,14 +316,14 @@
 		var maxLeft = s.scroll.scrollWidth - s.scroll.clientWidth;
 		var maxTop = s.scroll.scrollHeight - s.scroll.clientHeight;
 
-		s.leftBtn.disabled = s.scroll.scrollLeft <= 0;
-		s.rightBtn.disabled = s.scroll.scrollLeft >= maxLeft - 1;
+		s.leftBtn.disabled = getScrollLeft( s ) <= 0;
+		s.rightBtn.disabled = getScrollLeft( s ) >= maxLeft - 1;
 		s.upBtn.disabled = s.scroll.scrollTop <= 0;
 		s.downBtn.disabled = s.scroll.scrollTop >= maxTop - 1;
 	}
 
 	function panDialog( s, x, y ) {
-		s.scroll.scrollLeft -= x;
+		setScrollLeft( s, getScrollLeft( s ) - x );
 		s.scroll.scrollTop -= y;
 		syncPanControls( s );
 	}
@@ -350,7 +422,7 @@
 	}
 
 	function openDialog( s ) {
-		if ( !s.svg ) {
+		if ( !s.svg || !s.dialogSupported ) {
 			return;
 		}
 
@@ -358,14 +430,11 @@
 			return;
 		}
 
+		s.inlineScrollLeft = getScrollLeft( s );
+		s.inlineScrollTop = s.scroll.scrollTop;
 		s.dialogCanvas.appendChild( s.viewport );
 		s.actions.hidden = true;
-
-		if ( typeof s.dialog.showModal === 'function' ) {
-			s.dialog.showModal();
-		} else {
-			s.dialog.open = true;
-		}
+		s.dialog.showModal();
 		resetDialog( s );
 	}
 
@@ -375,8 +444,10 @@
 		}
 		s.actions.hidden = false;
 		reset( s );
+		setScrollLeft( s, s.inlineScrollLeft );
+		s.scroll.scrollTop = s.inlineScrollTop;
 
-		if ( s.dialog.open && typeof s.dialog.close === 'function' ) {
+		if ( s.dialog.open ) {
 			s.dialog.close();
 		}
 	}
@@ -473,7 +544,7 @@
 			layout( s );
 
 			s.root.setAttribute( 'data-mermaid-state', 'rendered' );
-			s.openBtn.disabled = false;
+			s.openBtn.disabled = !s.dialogSupported;
 		} );
 	}
 
@@ -531,7 +602,10 @@
 				return true;
 			}
 
-			if ( s.dialog.open && typeof s.dialog.close === 'function' ) {
+			if ( obs ) {
+				obs.unobserve( s.root );
+			}
+			if ( s.dialog.open && s.dialogSupported ) {
 				s.dialog.close();
 			}
 			s.dialog.remove();
@@ -564,7 +638,10 @@
 			token: 0,
 			queued: false,
 			busy: false,
-			requeue: false
+			requeue: false,
+			dialogSupported: false,
+			inlineScrollLeft: 0,
+			inlineScrollTop: 0
 		};
 		var actions = el( 'div', 'simple-mermaid-actions' );
 		var openBtn = btn( 'Open diagram', I.open, 'simple-mermaid-top-btn' );
@@ -598,6 +675,7 @@
 		err.hidden = true;
 		err.setAttribute( 'role', 'status' );
 		dialog.setAttribute( 'aria-label', 'Mermaid diagram' );
+		s.dialogSupported = typeof dialog.showModal === 'function' && typeof dialog.close === 'function';
 		openBtn.disabled = true;
 
 		actions.appendChild( openBtn );
