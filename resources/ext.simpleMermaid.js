@@ -252,7 +252,7 @@
 		}
 	}
 
-	function reset( s ) {
+	function resetTransform( s ) {
 		s.scale = 1;
 		s.x = 0;
 		s.y = 0;
@@ -263,11 +263,11 @@
 		return parseFloat( window.getComputedStyle( s.stage, '::after' ).height ) || 0;
 	}
 
-	function resetDialog( s ) {
+	function resetView( s ) {
 		s.stage.style.boxSizing = '';
 		s.stage.style.paddingLeft = '';
 		s.stage.style.paddingTop = '';
-		reset( s );
+		resetTransform( s );
 		window.requestAnimationFrame( function () {
 			if ( !s.dialog.open ) {
 				return;
@@ -282,7 +282,7 @@
 		} );
 	}
 
-	function zoomDialog( s, step ) {
+	function zoom( s, step ) {
 		var previous = s.scale;
 		var next = clamp( previous + step, 0.5, 4 );
 		var centerX = ( getScrollLeft( s ) + s.scroll.clientWidth / 2 - s.x ) / previous;
@@ -322,7 +322,7 @@
 		s.downBtn.disabled = s.scroll.scrollTop >= maxTop - 1;
 	}
 
-	function panDialog( s, x, y ) {
+	function pan( s, x, y ) {
 		setScrollLeft( s, getScrollLeft( s ) - x );
 		s.scroll.scrollTop -= y;
 		syncPanControls( s );
@@ -435,7 +435,7 @@
 		s.dialogCanvas.appendChild( s.viewport );
 		s.actions.hidden = true;
 		s.dialog.showModal();
-		resetDialog( s );
+		resetView( s );
 	}
 
 	function closeDialog( s ) {
@@ -443,7 +443,7 @@
 			s.root.insertBefore( s.viewport, s.err );
 		}
 		s.actions.hidden = false;
-		reset( s );
+		resetTransform( s );
 		setScrollLeft( s, s.inlineScrollLeft );
 		s.scroll.scrollTop = s.inlineScrollTop;
 
@@ -712,25 +712,25 @@
 			closeDialog( s );
 		} );
 		plusBtn.addEventListener( 'click', function () {
-			zoomDialog( s, ZOOM );
+			zoom( s, ZOOM );
 		} );
 		minusBtn.addEventListener( 'click', function () {
-			zoomDialog( s, -ZOOM );
+			zoom( s, -ZOOM );
 		} );
 		upBtn.addEventListener( 'click', function () {
-			panDialog( s, 0, PAN );
+			pan( s, 0, PAN );
 		} );
 		leftBtn.addEventListener( 'click', function () {
-			panDialog( s, PAN, 0 );
+			pan( s, PAN, 0 );
 		} );
 		resetBtn.addEventListener( 'click', function () {
-			resetDialog( s );
+			resetView( s );
 		} );
 		rightBtn.addEventListener( 'click', function () {
-			panDialog( s, -PAN, 0 );
+			pan( s, -PAN, 0 );
 		} );
 		downBtn.addEventListener( 'click', function () {
-			panDialog( s, 0, -PAN );
+			pan( s, 0, -PAN );
 		} );
 		scroll.addEventListener( 'scroll', function () {
 			if ( dialog.open ) {
