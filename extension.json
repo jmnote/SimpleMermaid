@@ -26,9 +26,9 @@
 					"callbackParam": [
 						"cdxIconAdd",
 						"cdxIconCheck",
+						"cdxIconClose",
 						"cdxIconCollapse",
 						"cdxIconCopy",
-						"cdxIconExitFullscreen",
 						"cdxIconExpand",
 						"cdxIconFullScreen",
 						"cdxIconNext",

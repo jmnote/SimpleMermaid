@@ -2,10 +2,10 @@
 	var icons = require( './icons.json' );
 	var URL = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
 	var I = {
-		fs: icons.cdxIconFullScreen,
+		open: icons.cdxIconFullScreen,
 		copy: icons.cdxIconCopy,
 		check: icons.cdxIconCheck,
-		exit: icons.cdxIconExitFullscreen,
+		close: icons.cdxIconClose,
 		up: icons.cdxIconCollapse,
 		down: icons.cdxIconExpand,
 		left: icons.cdxIconPrevious,
@@ -29,7 +29,8 @@
 	var obs;
 	var themeObs;
 	var themeTimer;
-	var fsBound = false;
+	var resizeBound = false;
+	var cleanupObs;
 
 	function load() {
 		if ( !loadP ) {
@@ -48,10 +49,6 @@
 		}
 
 		return loadP;
-	}
-
-	function clamp( n, min, max ) {
-		return Math.min( max, Math.max( min, n ) );
 	}
 
 	function el( tag, cls, text ) {
@@ -179,18 +176,8 @@
 		}
 	}
 
-	function centerFs( s ) {
-		window.requestAnimationFrame( function () {
-			window.requestAnimationFrame( function () {
-				if ( document.fullscreenElement !== s.root ) {
-					return;
-				}
-
-				s.x = ( s.scroll.clientWidth - s.w * s.scale ) / 2;
-				s.y = ( s.scroll.clientHeight - s.h * s.scale ) / 2;
-				layout( s );
-			} );
-		} );
+	function clamp( n, min, max ) {
+		return Math.min( max, Math.max( min, n ) );
 	}
 
 	function reset( s ) {
@@ -200,26 +187,73 @@
 		layout( s );
 	}
 
-	function resetFs( s ) {
-		reset( s );
-
-		if ( document.fullscreenElement === s.root ) {
-			centerFs( s );
-		}
+	function dialogBottomGutter( s ) {
+		return parseFloat( window.getComputedStyle( s.stage, '::after' ).height ) || 0;
 	}
 
-	function zoomTo( s, next, ax, ay ) {
-		var prev = s.scale;
-		var scale = clamp( next, 0.5, 4 );
+	function resetDialog( s ) {
+		s.stage.style.boxSizing = '';
+		s.stage.style.paddingLeft = '';
+		s.stage.style.paddingTop = '';
+		reset( s );
+		window.requestAnimationFrame( function () {
+			if ( !s.dialog.open ) {
+				return;
+			}
 
-		if ( prev === 0 ) {
-			return;
-		}
+			s.x = Math.max( 0, ( s.scroll.clientWidth - s.surf.offsetWidth ) / 2 );
+			s.y = Math.max( 0, ( s.scroll.clientHeight - s.surf.offsetHeight - dialogBottomGutter( s ) ) / 2 );
+			layout( s );
+			s.scroll.scrollLeft = Math.max( 0, ( s.surf.offsetWidth - s.scroll.clientWidth ) / 2 );
+			s.scroll.scrollTop = Math.max( 0, ( s.scroll.scrollHeight - s.scroll.clientHeight ) / 2 );
+			syncPanControls( s );
+		} );
+	}
 
-		s.x = ax - ( ax - s.x ) * ( scale / prev );
-		s.y = ay - ( ay - s.y ) * ( scale / prev );
-		s.scale = scale;
+	function zoomDialog( s, step ) {
+		var previous = s.scale;
+		var next = clamp( previous + step, 0.5, 4 );
+		var centerX = s.scroll.scrollLeft + s.scroll.clientWidth / 2;
+		var centerY = s.scroll.scrollTop + s.scroll.clientHeight / 2;
+
+		s.x = 0;
+		s.y = 0;
+		s.scale = next;
 		layout( s );
+		s.x = Math.max( 0, ( s.scroll.clientWidth - s.surf.offsetWidth ) / 2 );
+		s.y = Math.max( 0, ( s.scroll.clientHeight - s.surf.offsetHeight ) / 2 );
+		layout( s );
+		s.scroll.scrollLeft = s.x ? 0 : centerX * ( next / previous ) - s.scroll.clientWidth / 2;
+		s.scroll.scrollTop = s.y ? 0 : centerY * ( next / previous ) - s.scroll.clientHeight / 2;
+		syncPanControls( s );
+	}
+
+	function resizeDialog( s ) {
+		var centerX = s.scroll.scrollLeft + s.scroll.clientWidth / 2;
+		var centerY = s.scroll.scrollTop + s.scroll.clientHeight / 2;
+
+		s.x = Math.max( 0, ( s.scroll.clientWidth - s.surf.offsetWidth ) / 2 );
+		s.y = Math.max( 0, ( s.scroll.clientHeight - s.surf.offsetHeight - dialogBottomGutter( s ) ) / 2 );
+		layout( s );
+		s.scroll.scrollLeft = s.x ? 0 : centerX - s.scroll.clientWidth / 2;
+		s.scroll.scrollTop = s.y ? 0 : centerY - s.scroll.clientHeight / 2;
+		syncPanControls( s );
+	}
+
+	function syncPanControls( s ) {
+		var maxLeft = s.scroll.scrollWidth - s.scroll.clientWidth;
+		var maxTop = s.scroll.scrollHeight - s.scroll.clientHeight;
+
+		s.leftBtn.disabled = s.scroll.scrollLeft <= 0;
+		s.rightBtn.disabled = s.scroll.scrollLeft >= maxLeft - 1;
+		s.upBtn.disabled = s.scroll.scrollTop <= 0;
+		s.downBtn.disabled = s.scroll.scrollTop >= maxTop - 1;
+	}
+
+	function panDialog( s, x, y ) {
+		s.scroll.scrollLeft -= x;
+		s.scroll.scrollTop -= y;
+		syncPanControls( s );
 	}
 
 	function showErr( s, err ) {
@@ -315,36 +349,35 @@
 		} );
 	}
 
-	function syncFs() {
-		var fs = document.fullscreenElement || null;
+	function openDialog( s ) {
+		if ( !s.svg ) {
+			return;
+		}
 
-		items = items.filter( function ( s ) {
-			return document.body && document.body.contains( s.root );
-		} );
+		if ( s.dialog.open ) {
+			return;
+		}
 
-		items.forEach( function ( s ) {
-			var on = fs === s.root;
-			var wasOn = !!s.fs;
+		s.dialogCanvas.appendChild( s.viewport );
+		s.actions.hidden = true;
 
-			if ( !on ) {
-				reset( s );
-			} else if ( !wasOn ) {
-				centerFs( s );
-			}
-
-			s.fsBtn.classList.toggle( 'is-active', on );
-			s.fsBtn.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
-			s.actions.hidden = on;
-			s.ctrls.hidden = !on;
-			s.fs = on;
-		} );
+		if ( typeof s.dialog.showModal === 'function' ) {
+			s.dialog.showModal();
+		} else {
+			s.dialog.open = true;
+		}
+		resetDialog( s );
 	}
 
-	function exitFs() {
-		if ( document.exitFullscreen ) {
-			document.exitFullscreen().catch( function ( err ) {
-				console.error( 'SimpleMermaid:', err );
-			} );
+	function closeDialog( s ) {
+		if ( s.viewport.parentNode === s.dialogCanvas ) {
+			s.root.insertBefore( s.viewport, s.err );
+		}
+		s.actions.hidden = false;
+		reset( s );
+
+		if ( s.dialog.open && typeof s.dialog.close === 'function' ) {
+			s.dialog.close();
 		}
 	}
 
@@ -439,22 +472,9 @@
 
 			layout( s );
 
-			if ( document.fullscreenElement === s.root ) {
-				centerFs( s );
-			}
-
 			s.root.setAttribute( 'data-mermaid-state', 'rendered' );
+			s.openBtn.disabled = false;
 		} );
-	}
-
-	function pan( s, dx, dy ) {
-		if ( document.fullscreenElement !== s.root ) {
-			return;
-		}
-
-		s.x += dx;
-		s.y += dy;
-		layout( s );
 	}
 
 	function copy( s ) {
@@ -465,30 +485,6 @@
 			.catch( function ( err ) {
 				console.error( 'SimpleMermaid:', err );
 			} );
-	}
-
-	function toggleFs( s ) {
-		if ( !s.root.requestFullscreen ) {
-			return;
-		}
-
-		if ( document.fullscreenElement === s.root ) {
-			exitFs();
-			return;
-		}
-
-		s.root.requestFullscreen().catch( function ( err ) {
-			console.error( 'SimpleMermaid:', err );
-		} );
-	}
-
-	function zoom( s, step ) {
-		zoomTo(
-			s,
-			s.scale + step,
-			s.scroll.clientWidth / 2,
-			s.scroll.clientHeight / 2
-		);
 	}
 
 	function syncThemeLater() {
@@ -514,13 +510,45 @@
 		} );
 	}
 
-	function ensureFs() {
-		if ( fsBound ) {
+	function ensureDialogResize() {
+		if ( resizeBound ) {
 			return;
 		}
 
-		document.addEventListener( 'fullscreenchange', syncFs );
-		fsBound = true;
+		window.addEventListener( 'resize', function () {
+			items.forEach( function ( s ) {
+				if ( s.dialog.open ) {
+					resizeDialog( s );
+				}
+			} );
+		} );
+		resizeBound = true;
+	}
+
+	function cleanupDetachedItems() {
+		items = items.filter( function ( s ) {
+			if ( document.body && document.body.contains( s.root ) ) {
+				return true;
+			}
+
+			if ( s.dialog.open && typeof s.dialog.close === 'function' ) {
+				s.dialog.close();
+			}
+			s.dialog.remove();
+			return false;
+		} );
+	}
+
+	function ensureDialogCleanup() {
+		if ( cleanupObs || !window.MutationObserver || !document.body ) {
+			return;
+		}
+
+		cleanupObs = new MutationObserver( cleanupDetachedItems );
+		cleanupObs.observe( document.body, {
+			childList: true,
+			subtree: true
+		} );
 	}
 
 	function mount(node) {
@@ -536,29 +564,30 @@
 			token: 0,
 			queued: false,
 			busy: false,
-			requeue: false,
-			fs: false
+			requeue: false
 		};
 		var actions = el( 'div', 'simple-mermaid-actions' );
-		var fsBtn = btn( 'Toggle fullscreen', I.fs, 'simple-mermaid-top-btn' );
+		var openBtn = btn( 'Open diagram', I.open, 'simple-mermaid-top-btn' );
 		var copyBtn = btn( COPY.idle.title, COPY.idle.icon, 'simple-mermaid-top-btn' );
-		var ctrls = el( 'div', 'simple-mermaid-controls' );
-		var pad = el( 'div', 'simple-mermaid-pad' );
-		var zoomCol = el( 'div', 'simple-mermaid-zoom' );
 		var viewport = el( 'div', 'simple-mermaid-viewport' );
 		var scroll = el( 'div', 'simple-mermaid-scroll' );
 		var stage = el( 'div', 'simple-mermaid-stage' );
 		var surf = el( 'div', 'simple-mermaid-surface' );
 		var canvas = el( 'div', 'simple-mermaid-canvas' );
 		var err = el( 'div', 'simple-mermaid-error' );
-		var exitBtn = btn( 'Close fullscreen', I.exit, 'simple-mermaid-ctl' );
-		var plusBtn = btn( 'Zoom in', I.plus, 'simple-mermaid-ctl' );
-		var minusBtn = btn( 'Zoom out', I.minus, 'simple-mermaid-ctl' );
-		var upBtn = btn( 'Pan up', I.up, 'simple-mermaid-ctl simple-mermaid-pad__up' );
-		var leftBtn = btn( 'Pan left', I.left, 'simple-mermaid-ctl simple-mermaid-pad__left' );
-		var resetBtn = btn( 'Reset view', I.reset, 'simple-mermaid-ctl simple-mermaid-pad__reset' );
-		var rightBtn = btn( 'Pan right', I.right, 'simple-mermaid-ctl simple-mermaid-pad__right' );
-		var downBtn = btn( 'Pan down', I.down, 'simple-mermaid-ctl simple-mermaid-pad__down' );
+		var dialog = el( 'dialog', 'simple-mermaid-dialog' );
+		var controls = el( 'div', 'simple-mermaid-dialog__controls' );
+		var pad = el( 'div', 'simple-mermaid-dialog__pad' );
+		var zoomCol = el( 'div', 'simple-mermaid-dialog__zoom' );
+		var dialogCanvas = el( 'div', 'simple-mermaid-dialog__canvas' );
+		var closeBtn = btn( 'Close diagram', I.close, 'simple-mermaid-dialog__close' );
+		var plusBtn = btn( 'Zoom in', I.plus, 'simple-mermaid-dialog__ctl simple-mermaid-dialog__pad--zoom-in' );
+		var minusBtn = btn( 'Zoom out', I.minus, 'simple-mermaid-dialog__ctl simple-mermaid-dialog__pad--zoom-out' );
+		var upBtn = btn( 'Pan up', I.up, 'simple-mermaid-dialog__ctl simple-mermaid-dialog__pad--up' );
+		var leftBtn = btn( 'Pan left', I.left, 'simple-mermaid-dialog__ctl simple-mermaid-dialog__pad--left' );
+		var resetBtn = btn( 'Reset view', I.reset, 'simple-mermaid-dialog__ctl simple-mermaid-dialog__pad--reset' );
+		var rightBtn = btn( 'Pan right', I.right, 'simple-mermaid-dialog__ctl simple-mermaid-dialog__pad--right' );
+		var downBtn = btn( 'Pan down', I.down, 'simple-mermaid-dialog__ctl simple-mermaid-dialog__pad--down' );
 
 		node.__simpleMermaidState = s;
 		node.classList.remove( 'mermaid' );
@@ -566,74 +595,97 @@
 		node.setAttribute( 'data-mermaid-state', 'idle' );
 		node.textContent = '';
 
-		ctrls.hidden = true;
 		err.hidden = true;
 		err.setAttribute( 'role', 'status' );
-		fsBtn.setAttribute( 'aria-pressed', 'false' );
+		dialog.setAttribute( 'aria-label', 'Mermaid diagram' );
+		openBtn.disabled = true;
 
-		actions.appendChild( fsBtn );
+		actions.appendChild( openBtn );
 		actions.appendChild( copyBtn );
-		zoomCol.appendChild( exitBtn );
-		zoomCol.appendChild( plusBtn );
-		zoomCol.appendChild( minusBtn );
+		zoomCol.appendChild( closeBtn );
+		pad.appendChild( plusBtn );
 		pad.appendChild( upBtn );
 		pad.appendChild( leftBtn );
 		pad.appendChild( resetBtn );
 		pad.appendChild( rightBtn );
 		pad.appendChild( downBtn );
-		ctrls.appendChild( pad );
-		ctrls.appendChild( zoomCol );
+		pad.appendChild( minusBtn );
+		controls.appendChild( pad );
+		controls.appendChild( zoomCol );
+		dialog.appendChild( controls );
+		dialog.appendChild( dialogCanvas );
 
 		surf.appendChild( canvas );
 		stage.appendChild( surf );
 		scroll.appendChild( stage );
 		viewport.appendChild( actions );
-		viewport.appendChild( ctrls );
 		viewport.appendChild( scroll );
 		node.appendChild( viewport );
 		node.appendChild( err );
+		document.body.appendChild( dialog );
 
-		fsBtn.addEventListener( 'click', function () {
-			toggleFs( s );
+		openBtn.addEventListener( 'click', function () {
+			openDialog( s );
 		} );
 		copyBtn.addEventListener( 'click', function () {
 			copy( s );
 		} );
-		exitBtn.addEventListener( 'click', exitFs );
+		closeBtn.addEventListener( 'click', function () {
+			closeDialog( s );
+		} );
 		plusBtn.addEventListener( 'click', function () {
-			zoom( s, ZOOM );
+			zoomDialog( s, ZOOM );
 		} );
 		minusBtn.addEventListener( 'click', function () {
-			zoom( s, -ZOOM );
+			zoomDialog( s, -ZOOM );
 		} );
 		upBtn.addEventListener( 'click', function () {
-			pan( s, 0, PAN );
+			panDialog( s, 0, PAN );
 		} );
 		leftBtn.addEventListener( 'click', function () {
-			pan( s, PAN, 0 );
+			panDialog( s, PAN, 0 );
 		} );
 		resetBtn.addEventListener( 'click', function () {
-			resetFs( s );
+			resetDialog( s );
 		} );
 		rightBtn.addEventListener( 'click', function () {
-			pan( s, -PAN, 0 );
+			panDialog( s, -PAN, 0 );
 		} );
 		downBtn.addEventListener( 'click', function () {
-			pan( s, 0, -PAN );
+			panDialog( s, 0, -PAN );
+		} );
+		scroll.addEventListener( 'scroll', function () {
+			if ( dialog.open ) {
+				syncPanControls( s );
+			}
+		} );
+		dialog.addEventListener( 'click', function ( event ) {
+			if ( event.target === dialog ) {
+				closeDialog( s );
+			}
+		} );
+		dialog.addEventListener( 'close', function () {
+			closeDialog( s );
 		} );
 
 		s.scroll = scroll;
+		s.upBtn = upBtn;
+		s.leftBtn = leftBtn;
+		s.rightBtn = rightBtn;
+		s.downBtn = downBtn;
+		s.stage = stage;
 		s.surf = surf;
 		s.canvas = canvas;
 		s.err = err;
-		s.actions = actions;
-		s.ctrls = ctrls;
-		s.fsBtn = fsBtn;
+		s.openBtn = openBtn;
 		s.copyBtn = copyBtn;
+		s.viewport = viewport;
+		s.actions = actions;
+		s.dialog = dialog;
+		s.dialogCanvas = dialogCanvas;
 
 		layout( s );
 		items.push( s );
-		syncFs();
 
 		if ( near( node ) || !obs ) {
 			queue( s, true );
@@ -650,7 +702,8 @@
 		}
 
 		ensureThemeObs();
-		ensureFs();
+		ensureDialogResize();
+		ensureDialogCleanup();
 		ensureObs();
 		nodes.forEach( mount );
 	}
