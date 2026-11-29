@@ -2,11 +2,11 @@
 
 namespace SimpleMermaid;
 
-use Html;
-use OutputPage;
-use Parser;
-use ParserOutput;
-use PPFrame;
+use MediaWiki\Html\Html;
+use MediaWiki\Output\OutputPage;
+use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\ParserOutput;
+use MediaWiki\Parser\PPFrame;
 
 class Hooks
 {
