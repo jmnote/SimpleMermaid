@@ -1,6 +1,6 @@
 ( function () {
 	var icons = require( './icons.json' );
-	var URL = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+	var URL = require( './config.json' ).SimpleMermaidModuleURL;
 	var I = {
 		open: icons.cdxIconFullScreen,
 		copy: icons.cdxIconCopy,

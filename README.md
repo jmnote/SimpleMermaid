@@ -10,6 +10,31 @@ MediaWiki extension for rendering Mermaid diagrams from a CDN.
 wfLoadExtension( 'SimpleMermaid' );
 ```
 
+## Configuration
+
+By default, SimpleMermaid loads Mermaid 11 from jsDelivr.
+
+To use a different version or a locally hosted Mermaid ES module,
+set `$wgSimpleMermaidModuleURL` in `LocalSettings.php`:
+
+```php
+$wgSimpleMermaidModuleURL =
+    'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
+```
+
+For a locally hosted distribution:
+
+```php
+$wgSimpleMermaidModuleURL =
+    '/mermaid/dist/mermaid.esm.min.mjs';
+```
+
+The URL must point to a trusted, browser-accessible Mermaid ES module
+compatible with the initialization and rendering API used by
+SimpleMermaid. Any required companion modules must also be accessible.
+
+Alternative Mermaid versions may require compatibility testing.
+
 ## Usage
 
 ```wiki
