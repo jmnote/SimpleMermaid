@@ -1,5 +1,7 @@
 ( function () {
 	var icons = require( './icons.json' );
+	var sequences = require( './sequence.js' );
+	var groups = new sequences.SequenceRegistry();
 	var URL = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
 	var I = {
 		open: icons.cdxIconFullScreen,
@@ -347,19 +349,23 @@
 			s = wait.shift();
 			s.queued = false;
 
-			if ( s.busy || !document.body || !document.body.contains( s.root ) ) {
+			if ( s.sequenceError || s.busy || !document.body || !document.body.contains( s.root ) ) {
 				continue;
 			}
 
 			active++;
 			( function ( cur ) {
 				cur.busy = true;
+				var token = ++cur.token;
+				var source = cur.selectedSource || cur.src;
 				load()
 					.then( function ( m ) {
-						return renderOne( cur, m );
+						return renderOne( cur, m, source, token );
 					} )
 					.catch( function ( err ) {
-						showErr( cur, err );
+						if ( token === cur.token && cur.root.isConnected ) {
+							showErr( cur, err );
+						}
 					} )
 					.finally( function () {
 						active--;
@@ -375,7 +381,7 @@
 	}
 
 	function queue( s, front ) {
-		if ( s.queued ) {
+		if ( s.sequenceError || !s.root.isConnected || s.queued ) {
 			return;
 		}
 
@@ -489,9 +495,11 @@
 		} );
 	}
 
-	function renderOne( s, m ) {
+	function renderOne( s, m, source, token ) {
+		if ( token !== s.token || !s.root.isConnected ) {
+			return;
+		}
 		var id = 'simple-mermaid-' + Date.now() + '-' + Math.random().toString( 36 ).slice( 2 );
-		var token = ++s.token;
 		var theme = isDark() ? 'dark' : 'default';
 
 		s.root.setAttribute( 'data-mermaid-state', 'loading' );
@@ -507,10 +515,10 @@
 			initTheme = theme;
 		}
 
-		return m.render( id, s.src ).then( function ( out ) {
+		return m.render( id, source ).then( function ( out ) {
 			var box;
 
-			if ( token !== s.token ) {
+			if ( token !== s.token || !s.root.isConnected ) {
 				return;
 			}
 
@@ -543,6 +551,9 @@
 
 			layout( s );
 
+			if ( s.selectedStage ) {
+				s.root.setAttribute( 'data-rendered-stage', s.selectedStage );
+			}
 			s.root.setAttribute( 'data-mermaid-state', 'rendered' );
 			s.openBtn.disabled = !s.dialogSupported;
 		} );
@@ -608,6 +619,9 @@
 			if ( s.dialog.open && s.dialogSupported ) {
 				s.dialog.close();
 			}
+			s.token++;
+			if ( s.unsubscribeSequence ) { s.unsubscribeSequence(); }
+			if ( s.releaseSequence ) { s.releaseSequence(); }
 			s.dialog.remove();
 			return false;
 		} );
@@ -622,6 +636,52 @@
 		cleanupObs.observe( document.body, {
 			childList: true,
 			subtree: true
+		} );
+	}
+
+	function setupSequence( s ) {
+		if ( !/^sequence(?:\s|$)/.test( s.src.trim() ) ) {
+			return;
+		}
+		s.root.classList.add( 'simple-mermaid-sequence' );
+		var stages = sequences.parseSequence( s.src );
+		var group = s.root.getAttribute( 'data-sequence-group' );
+		var acquired = group === null ? { controller: new sequences.StageController( stages ) } : groups.acquire( group, stages );
+		s.releaseSequence = acquired.release;
+		var controller = acquired.controller;
+		var nav = el( 'div', 'simple-mermaid-sequence-nav' );
+		nav.setAttribute( 'role', 'group' );
+		nav.setAttribute( 'aria-label', 'Sequence stages' );
+		var status = el( 'div', 'simple-mermaid-sequence-status' );
+		status.setAttribute( 'aria-live', 'polite' );
+		var buttons = stages.map( function ( stage ) {
+			var b = el( 'button', 'simple-mermaid-btn', stage.label );
+			b.type = 'button';
+			b.setAttribute( 'data-sequence-stage', stage.id );
+			b.addEventListener( 'click', function () { controller.select( stage.id ); } );
+			nav.appendChild( b );
+			return b;
+		} );
+		nav.appendChild( status );
+		s.viewport.insertBefore( nav, s.scroll );
+		s.unsubscribeSequence = controller.subscribe( function ( selected ) {
+			var index = stages.findIndex( function ( stage ) { return stage.id === selected.id; } );
+			var initial = !s.selectedStage;
+			s.selectedStage = selected.id;
+			s.selectedSource = stages[index].source;
+			buttons.forEach( function ( b, i ) { b.setAttribute( 'aria-pressed', String( i === index ) ); } );
+			status.textContent = 'Stage ' + ( index + 1 ) + ' of ' + stages.length + ': ' + stages[index].label;
+			s.root.setAttribute( 'data-selected-stage', selected.id );
+			if ( !initial ) {
+				s.token++;
+				s.root.removeAttribute( 'data-rendered-stage' );
+				s.root.setAttribute( 'data-mermaid-state', 'loading' );
+				s.canvas.textContent = '';
+				s.svg = null;
+				s.openBtn.disabled = true;
+				hideErr( s );
+				queue( s, true );
+			}
 		} );
 	}
 
@@ -764,6 +824,13 @@
 
 		layout( s );
 		items.push( s );
+		try {
+			setupSequence( s );
+		} catch ( err ) {
+			s.sequenceError = true;
+			showErr( s, err );
+			return;
+		}
 
 		if ( near( node ) || !obs ) {
 			queue( s, true );
@@ -786,5 +853,12 @@
 		nodes.forEach( mount );
 	}
 
+	window.addEventListener( 'beforeprint', function () {
+		items.forEach( function ( s ) {
+			if ( s.selectedStage && s.dialog.open ) {
+				closeDialog( s );
+			}
+		} );
+	} );
 	mw.hook( 'wikipage.content' ).add( render );
 }() );

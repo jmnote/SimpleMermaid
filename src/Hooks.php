@@ -47,6 +47,11 @@ class Hooks
             $attributes['data-align'] = $args['align'];
         }
 
+        if (isset($args['group'])) {
+            $group = (string) $args['group'];
+            $attributes['data-sequence-group'] = preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/D', $group) ? $group : '';
+        }
+
         return [
             Html::element('div', $attributes, $source),
             'markerType' => 'nowiki',

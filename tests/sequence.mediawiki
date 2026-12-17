@@ -1,0 +1,43 @@
+== Native staged diagram demonstration ==
+
+Both diagrams share stage selection; the third is independent.
+
+<mermaid group="project" align="center">
+sequence
+stage plan "Plan"
+  flowchart LR
+    A[Proposal] --> B[Review]
+stage build "Build"
+  flowchart LR
+    A[Approved] --> B[Implementation]
+stage release "Release"
+  flowchart LR
+    A[Tested] --> B[Published]
+</mermaid>
+<mermaid group="project" align="center">
+sequence
+stage plan "Plan"
+  pie
+    "Remaining": 80
+    "Complete": 20
+stage build "Build"
+  pie
+    "Remaining": 35
+    "Complete": 65
+stage release "Release"
+  pie
+    "Remaining": 0
+    "Complete": 100
+</mermaid>
+<mermaid align="center">
+sequence
+stage plan "Plan"
+  flowchart LR
+    A[Proposal] --> B[Review]
+stage build "Build"
+  flowchart LR
+    A[Approved] --> B[Implementation]
+stage release "Release"
+  flowchart LR
+    A[Tested] --> B[Published]
+</mermaid>

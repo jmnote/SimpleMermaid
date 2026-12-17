@@ -289,3 +289,72 @@
 		}
 	}
 }
+
+/* Generic staged diagrams: stage selection and the current-stage caption. */
+.simple-mermaid-sequence-nav {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+	padding: 0.75rem 5.5rem 0.25rem 0.75rem;
+}
+.simple-mermaid-sequence-nav button {
+	min-height: 2rem;
+	padding: 0 0.5rem;
+	font: inherit;
+}
+.simple-mermaid-sequence-nav button[aria-pressed="true"] {
+	border-color: var( --border-color-progressive--active );
+	background: var( --background-color-progressive-subtle );
+	color: var( --color-progressive--active );
+}
+.simple-mermaid-sequence-status {
+	margin-inline-start: auto;
+	font-size: 0.9em;
+	padding: 0 0.35rem;
+}
+@media print {
+	.simple-mermaid-sequence {
+		break-inside: avoid;
+		contain: none !important;
+		overflow: visible !important;
+	}
+	.simple-mermaid-sequence .simple-mermaid-sequence-nav {
+		padding: 0.25rem 0;
+	}
+	.simple-mermaid-sequence .simple-mermaid-sequence-status {
+		margin-inline-start: 0;
+	}
+	.simple-mermaid-sequence .simple-mermaid-sequence-nav button,
+	.simple-mermaid-sequence .simple-mermaid-actions {
+		display: none !important;
+	}
+	.simple-mermaid-sequence .simple-mermaid-viewport,
+	.simple-mermaid-sequence .simple-mermaid-scroll,
+	.simple-mermaid-sequence .simple-mermaid-stage {
+		width: 100% !important;
+		max-width: 100% !important;
+		height: auto !important;
+		contain: none !important;
+		overflow: visible !important;
+	}
+	.simple-mermaid-sequence .simple-mermaid-surface,
+	.simple-mermaid-sequence .simple-mermaid-canvas,
+	.simple-mermaid-sequence .simple-mermaid-canvas > svg {
+		max-width: 100% !important;
+		height: auto !important;
+		transform: none !important;
+	}
+	.simple-mermaid-sequence .simple-mermaid-canvas > svg {
+		max-height: 210mm;
+	}
+	.simple-mermaid-sequence:not([data-mermaid-state="rendered"]) .simple-mermaid-scroll {
+		display: none !important;
+	}
+	.simple-mermaid-sequence[data-mermaid-state="idle"]::after,
+	.simple-mermaid-sequence[data-mermaid-state="loading"]::after {
+		content: "Selected stage not ready for printing. Wait for rendering, then print again.";
+		display: block;
+		padding: 0.5rem;
+	}
+}
